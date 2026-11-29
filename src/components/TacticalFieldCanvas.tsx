@@ -225,7 +225,7 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
   };
 
   // Normalize speed of playart respective to position:
-  // RB = 1, QB = .85, Recivers = 1, OL = .75, TE = .9
+  // RB = 1, QB = .85, Receivers = 1, OL = .75, TE = .9
   const getOffenseSpeedMultiplier = (pid: string): number => {
     if (pid === 'RH' || pid === 'LH' || pid === 'FB' || pid === 'RB') return 1.0;
     if (pid === 'QB') return 0.85;
@@ -238,7 +238,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
   // DL = .8, inside lb = .85, DBs and Safeties = 1, outside lb = .9
   const getDefenseSpeedMultiplier = (def: (typeof frontConfig.players)[number]): number => {
     const id = def.id;
-    // DL = .8
     if (
       id === 'NT' ||
       id === 'LDT' ||
@@ -257,7 +256,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     ) {
       return 0.8;
     }
-    // Inside lb = .85
     if (
       id === 'MLB' ||
       id === 'SILB' ||
@@ -268,7 +266,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     ) {
       return 0.85;
     }
-    // Outside lb = .9
     if (
       id === 'SLB' ||
       id === 'WLB' ||
@@ -281,7 +278,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     ) {
       return 0.9;
     }
-    // DBs and Safeties = 1
     if (
       id === 'LCB' ||
       id === 'RCB' ||
@@ -296,7 +292,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     return 0.85;
   };
 
-  // Calculate animated offensive player coordinates with position-normalized speeds
   const currentOffensivePositions: Record<string, Point> = {};
   Object.keys(baseOffense).forEach((pid) => {
     const offset = customOffsets[pid] || { x: 0, y: 0 };
@@ -317,8 +312,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     }
   });
 
-  // Calculate animated defensive positions based on physical blocking boundary conditions
-  // (Defenders cannot phase through blockers; blockers physically drive, seal, or kick out defenders to form realistic gaps)
   const currentDefensivePositions: Record<string, Point> = {};
   if (progress <= 0) {
     frontConfig.players.forEach((def) => {
@@ -329,16 +322,17 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     const playsideTackleId = targetSide === 'left' ? 'LT' : 'RT';
     const backsideTackleId = targetSide === 'left' ? 'RT' : 'LT';
     const pullingGuardId = targetSide === 'left' ? 'RG' : 'LG';
-    const leadBackId = targetSide === 'left' ? 'LH' : 'RH';
-    const playsideTEId = targetSide === 'left' ? 'XTE' : 'YTE';
 
     const centerPos = currentOffensivePositions.C || baseOffense.C;
     const playsideGuardPos = currentOffensivePositions[playsideGuardId] || baseOffense[playsideGuardId];
     const playsideTacklePos = currentOffensivePositions[playsideTackleId] || baseOffense[playsideTackleId];
     const backsideTacklePos = currentOffensivePositions[backsideTackleId] || baseOffense[backsideTackleId];
     const pullingGuardPos = currentOffensivePositions[pullingGuardId] || baseOffense[pullingGuardId];
-    const leadBackPos = currentOffensivePositions[leadBackId] || baseOffense[leadBackId];
-    const playsideTEPos = currentOffensivePositions[playsideTEId] || baseOffense[playsideTEId] || baseOffense.YTE;
+
+    const lerpPt = (a: Point, b: Point, k: number): Point => ({
+      x: a.x + (b.x - a.x) * k,
+      y: a.y + (b.y - a.y) * k,
+    });
 
     frontConfig.players.forEach((def) => {
       const defSpeed = getDefenseSpeedMultiplier(def);
@@ -379,17 +373,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         def.id === 'ROVER' ||
         def.id === 'OLB';
 
-      const isDB =
-        def.id === 'LCB' ||
-        def.id === 'RCB' ||
-        def.id === 'FS' ||
-        def.id === 'SS' ||
-        def.id === 'CB' ||
-        def.id === 'DB' ||
-        def.id === 'SAF' ||
-        def.y < 280;
-
-      // Unblocked Option Read Keys
       const isActDive = isInsideVeer
         ? (targetSide === 'left' ? !!def.weakDiveKey : !!def.isDiveKey)
         : isOutsideVeer
@@ -406,38 +389,28 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           : ((def.id === 'SOLB' || def.id === 'SLB' || def.id === 'SS' || !!def.isPitchKey) && def.id !== 'LCB' && def.id !== 'RCB' && !isDL))
         : false);
 
-      // 1. UNBLOCKED OPTION READ KEYS: Free movement (not constrained by offensive blockers)
+      // 1. UNBLOCKED OPTION READ KEYS
       if (isActDive) {
         if (diveBehavior === 'crash') {
           const targetX = targetSide === 'left'
             ? (isOutsideVeer ? 426 : 452)
             : (isOutsideVeer ? 574 : 548);
-          const targetY = 410;
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: targetX, y: targetY },
-            ],
+            [{ x: def.x, y: def.y }, { x: targetX, y: 410 }],
             Math.min(1, t * 1.8)
           );
           return;
         } else if (diveBehavior === 'squeeze') {
           const targetX = targetSide === 'left' ? def.x - 14 : def.x + 14;
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: targetX, y: 368 },
-            ],
+            [{ x: def.x, y: def.y }, { x: targetX, y: 368 }],
             Math.min(1, t * 1.2)
           );
           return;
         } else {
           const targetX = targetSide === 'left' ? def.x - 16 : def.x + 16;
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: targetX, y: 396 },
-            ],
+            [{ x: def.x, y: def.y }, { x: targetX, y: 396 }],
             Math.min(1, t * 1.2)
           );
           return;
@@ -450,10 +423,7 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             ? (isOutsideVeer ? 350 : 370)
             : (isOutsideVeer ? 650 : 630);
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: targetX, y: 404 },
-            ],
+            [{ x: def.x, y: def.y }, { x: targetX, y: 404 }],
             Math.min(1, t * 1.5)
           );
           return;
@@ -462,17 +432,14 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             ? (isOutsideVeer ? 260 : 285)
             : (isOutsideVeer ? 740 : 715);
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: targetX, y: 376 },
-            ],
+            [{ x: def.x, y: def.y }, { x: targetX, y: 376 }],
             Math.min(1, t * 1.3)
           );
           return;
         }
       }
 
-      // 2. DEFENSIVE BACKS: Cornerbacks (Coverage-First) & Safeties (Run-Support / Deep Middle)
+      // 2. DEFENSIVE BACKS
       if (def.id === 'LCB' || def.id === 'RCB') {
         const isLeftCB = def.id === 'LCB';
         const receiverId = isLeftCB
@@ -488,7 +455,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             : (receiverId === 'W' ? eleventhMode === 'wide_z' : true);
 
           if (isPowerPass) {
-            // Power Pass / Flood: Full pass coverage matching receiver route downfield
             const targetX = recPos.x + (isLeftCB ? 8 : -8);
             const targetY = Math.min(def.y, recPos.y - 26);
             currentDefensivePositions[def.id] = {
@@ -499,11 +465,8 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           }
 
           if (isSplitWide || recBase.y - recPos.y > 25) {
-            // Receiver is split wide or releasing downfield:
-            // CB plays coverage first on receiver! Backpedals, matches lateral stem, and holds outside contain leverage
             const leverageOffset = isLeftCB ? -14 : 14;
             const targetCoverX = recPos.x + leverageOffset;
-            // CB maintains 18-24px cushion over the receiver as he stems upfield, engaging stalk in secondary
             const targetCoverY = Math.min(def.y, Math.max(160, recPos.y - 20));
 
             currentDefensivePositions[def.id] = {
@@ -513,8 +476,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             return;
           }
 
-          // If receiver is tight on this side (e.g. tight XTE blocking inside):
-          // CB maintains deep third / boundary zone coverage cushion
           const zoneDropY = def.y - 18 * Math.min(1, t * 0.9);
           const zoneApexX = def.x + (isLeftCB ? 12 : -12) * Math.min(1, t * 0.8);
           currentDefensivePositions[def.id] = {
@@ -528,11 +489,7 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       if (def.id === 'FS') {
         const fillX = targetSide === 'left' ? 440 : 560;
         currentDefensivePositions[def.id] = interpolatePoints(
-          [
-            { x: def.x, y: def.y },
-            { x: def.x, y: def.y + 8 },
-            { x: fillX, y: 245 },
-          ],
+          [{ x: def.x, y: def.y }, { x: def.x, y: def.y + 8 }, { x: fillX, y: 245 }],
           Math.min(1, t * 1.0)
         );
         return;
@@ -541,24 +498,17 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       if (def.id === 'SS') {
         const fillX = targetSide === 'left' ? 380 : 660;
         currentDefensivePositions[def.id] = interpolatePoints(
-          [
-            { x: def.x, y: def.y },
-            { x: fillX, y: 255 },
-          ],
+          [{ x: def.x, y: def.y }, { x: fillX, y: 255 }],
           Math.min(1, t * 1.0)
         );
         return;
       }
 
-      // 3. POWER PASS (Play-Action Flood): Pass Protection Boundary Condition
+      // 3. POWER PASS (Play-Action Flood)
       if (isPowerPass) {
         if (isDL) {
-          // Hard pocket boundary: DL rush is completely arrested at LOS pocket (Y <= 352)
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: def.x, y: 352 },
-            ],
+            [{ x: def.x, y: def.y }, { x: def.x, y: 352 }],
             Math.min(1, t * 1.1)
           );
           return;
@@ -566,173 +516,176 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         if (isInsideLB || isOutsideLB) {
           const biteX = targetSide === 'left' ? def.x - 10 : def.x + 10;
           currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: biteX, y: Math.min(340, def.y + 38) },
-            ],
+            [{ x: def.x, y: def.y }, { x: biteX, y: Math.min(340, def.y + 38) }],
             Math.min(1, t * 1.4)
           );
           return;
         }
       }
 
-      // 4. POWER (34 Power / 23 Power): Kickout, ISO, and Down-Block Boundary Conditions
+      // 4. POWER (34 Power / 23 Power): Guard Kickout, 2-Back Gap Fill & 4-Hole Seam
       if (isPower) {
-        const isEdgeDefender = targetSide === 'left'
-          ? (def.id === 'WDE' || !!def.weakPitchKey || def.id === 'WOLB')
-          : (def.id === 'SDE' || !!def.isPitchKey || def.id === 'SOLB');
+        const powerRight = targetSide === 'right';
+        const dir = powerRight ? 1 : -1;
+
+        const isEdgeDefender = powerRight
+          ? (def.id === 'SDE' || !!def.isPitchKey || (isDL && def.x > 620))
+          : (def.id === 'WDE' || !!def.weakPitchKey || (isDL && def.x < 380));
 
         if (isEdgeDefender) {
-          // Edge defender: Squeezes initially into C-gap track, then KICKED OUT WIDE by pulling guard upon physical contact
-          const squeezeX = targetSide === 'left' ? 8 * Math.min(1, t * 1.2) : -8 * Math.min(1, t * 1.2);
-          const squeezeY = 10 * Math.min(1, t * 1.2);
-          const naturalPos = {
-            x: def.x + squeezeX,
-            y: def.y + squeezeY,
+          const preKickPt: Point = {
+            x: def.x - dir * 6,
+            y: Math.min(358, def.y + 8),
+          };
+          const kickedOutPt: Point = {
+            x: powerRight
+              ? Math.min(725, pullingGuardPos.x + 26)
+              : Math.max(275, pullingGuardPos.x - 26),
+            y: Math.min(354, Math.max(324, pullingGuardPos.y - 10)),
           };
 
-          // Kickout boundary condition: Pulling guard contacts and drives edge defender wide
-          // The kickout block occurs ONLY when the pulling guard physically arrives at the defender!
-          const kickX = targetSide === 'left' ? -26 : 26;
-          const kickoutX = pullingGuardPos.x + kickX;
-          const isContactMade = targetSide === 'left'
-            ? kickoutX <= naturalPos.x
-            : kickoutX >= naturalPos.x;
-
-          if (isContactMade) {
-            // Guard has arrived: kicks out edge defender wide and drives him back
-            const pushDist = Math.abs(kickoutX - naturalPos.x);
-            currentDefensivePositions[def.id] = {
-              x: kickoutX,
-              y: naturalPos.y - Math.min(16, pushDist * 0.35),
-            };
+          if (progress < 0.52) {
+            currentDefensivePositions[def.id] = lerpPt(
+              { x: def.x, y: def.y },
+              preKickPt,
+              progress / 0.52
+            );
           } else {
-            // Pre-contact: Defender squeezes natural run-fit into C-gap track (smooth, zero teleportation)
-            currentDefensivePositions[def.id] = naturalPos;
+            const kickT = Math.min(1, (progress - 0.52) / 0.24);
+            currentDefensivePositions[def.id] = lerpPt(preKickPt, kickedOutPt, kickT);
           }
           return;
         }
 
-        const isPlaysideILB = isInsideLB && (targetSide === 'left' ? def.x <= 500 : def.x >= 500);
+        const isPlaysideILB = isInsideLB && (powerRight ? def.x >= 500 : def.x <= 500);
         if (isPlaysideILB) {
-          // Playside Inside LB: Steps downhill into hole, met and SEALED INSIDE by Lead Back ISO block
-          const naturalY = def.y + 14 * Math.min(1, t * 1.4);
-          const naturalX = def.x + (targetSide === 'left' ? -6 : 6) * Math.min(1, t * 1.2);
-          const naturalILB = { x: naturalX, y: naturalY };
+          const flowPt: Point = {
+            x: def.x + dir * 10,
+            y: Math.min(354, def.y + 14),
+          };
+          const sealedPt: Point = {
+            x: def.x - dir * 14,
+            y: Math.min(348, def.y + 8),
+          };
 
-          // ISO block contact: when lead back meets the ILB at the second level
-          const isISOContact = leadBackPos.y <= naturalILB.y + 16;
-          if (isISOContact) {
-            const pushDepth = Math.max(0, (naturalILB.y + 16) - leadBackPos.y);
-            const sealDirection = targetSide === 'left' ? 18 : -18;
-            currentDefensivePositions[def.id] = {
-              x: naturalILB.x + sealDirection * Math.min(1, pushDepth / 28),
-              y: naturalILB.y - pushDepth * 0.5,
-            };
+          if (progress < 0.42) {
+            currentDefensivePositions[def.id] = lerpPt(
+              { x: def.x, y: def.y },
+              flowPt,
+              progress / 0.42
+            );
           } else {
-            currentDefensivePositions[def.id] = naturalILB;
+            const sealT = Math.min(1, (progress - 0.42) / 0.25);
+            currentDefensivePositions[def.id] = lerpPt(flowPt, sealedPt, sealT);
           }
           return;
         }
 
         if (isDL) {
-          // Playside Interior DL: Washed down inside by OL down-blocks, held at LOS
-          const washX = targetSide === 'left' ? 24 : -24;
-          currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: def.x + washX * 0.5, y: 350 },
-              { x: def.x + washX, y: 352 },
-            ],
+          const washX = -dir * 22;
+          const washPt: Point = {
+            x: def.x + washX,
+            y: 352,
+          };
+          currentDefensivePositions[def.id] = lerpPt(
+            { x: def.x, y: def.y },
+            washPt,
             Math.min(1, t * 1.3)
           );
           return;
         }
       }
 
-      // 5. TRAP (20 Trap / 30 Trap): Center Backside Seal & Pulling Guard Trap Kickout
+      // 5. TRAP (Mirrored Fake 22 / 31 Veer DE Trap)
       if (isTrap) {
-        const isCenterFrontDefender = def.id === 'NT' || (isDL && Math.abs(def.x - 500) <= 28);
-        if (isCenterFrontDefender) {
-          // BOUNDARY CONDITION: Center seals defender to backside; pinned on backside hip of Center
-          const backsideOffset = targetSide === 'left' ? 22 : -22;
-          if (progress < 0.15) {
-            currentDefensivePositions[def.id] = {
-              x: def.x + (backsideOffset * 0.4) * (progress / 0.15),
-              y: def.y + 4 * (progress / 0.15),
-            };
+        const trapRight = targetSide === 'right';
+        const dir = trapRight ? 1 : -1;
+
+        const isTrapTargetDE = trapRight
+          ? (def.id === 'SDE' || !!def.isPitchKey || (isDL && def.x > 620))
+          : (def.id === 'WDE' || !!def.weakPitchKey || (isDL && def.x < 380));
+
+        const isOptionFakeDE = trapRight
+          ? (def.id === 'WDE' || !!def.weakPitchKey)
+          : (def.id === 'SDE' || !!def.isPitchKey);
+
+        if (isTrapTargetDE) {
+          const preKickPt: Point = { x: def.x + dir * 8, y: def.y + 14 };
+          const kickedOutPt: Point = {
+            x: trapRight ? Math.min(715, pullingGuardPos.x + 24) : Math.max(285, pullingGuardPos.x - 24),
+            y: Math.min(362, Math.max(320, pullingGuardPos.y - 10)),
+          };
+          if (progress < 0.35) {
+            currentDefensivePositions[def.id] = lerpPt({ x: def.x, y: def.y }, preKickPt, progress / 0.35);
           } else {
-            currentDefensivePositions[def.id] = {
-              x: centerPos.x + backsideOffset,
-              y: Math.min(352, centerPos.y - 16),
-            };
+            const kickT = Math.min(1, (progress - 0.35) / 0.25);
+            currentDefensivePositions[def.id] = lerpPt(preKickPt, kickedOutPt, kickT);
           }
           return;
         }
 
-        const isTrapTarget = targetSide === 'left'
-          ? (def.id === 'LDT' || def.id === 'WDT' || (isDL && def.x < 480 && def.x > 380 && !isCenterFrontDefender))
-          : (def.id === 'RDT' || def.id === 'SDT' || (isDL && def.x > 520 && def.x < 620 && !isCenterFrontDefender));
+        if (isOptionFakeDE) {
+          const optionReadPt: Point = {
+            x: Math.max(260, Math.min(740, def.x + dir * 28)),
+            y: Math.min(410, def.y + 42),
+          };
+          currentDefensivePositions[def.id] = lerpPt({ x: def.x, y: def.y }, optionReadPt, Math.min(1, t * 1.2));
+          return;
+        }
 
-        if (isTrapTarget) {
-          // Penetrates 1 step across LOS, then TRAP-KICKED OUT WIDE by pulling guard!
-          if (progress < 0.35) {
-            currentDefensivePositions[def.id] = {
-              x: def.x,
-              y: def.y + 20 * (progress / 0.35),
-            };
-          } else {
-            // BOUNDARY CONDITION: Trapped and driven outward by pulling guard; cannot cross inside!
-            const kickX = targetSide === 'left' ? -26 : 26;
-            currentDefensivePositions[def.id] = {
-              x: pullingGuardPos.x + kickX,
-              y: pullingGuardPos.y - 8,
-            };
-          }
+        const isCenterFrontDefender = def.id === 'NT' || (isDL && Math.abs(def.x - 500) <= 28);
+        if (isCenterFrontDefender) {
+          const sealedPt: Point = {
+            x: centerPos.x - dir * 18,
+            y: Math.min(352, centerPos.y - 16),
+          };
+          currentDefensivePositions[def.id] = lerpPt(
+            { x: def.x, y: def.y },
+            sealedPt,
+            Math.min(1, progress / 0.30)
+          );
+          return;
+        }
+
+        if (isDL) {
+          const stayPt: Point = {
+            x: def.x + dir * 8 * Math.min(1, t),
+            y: Math.min(358, def.y + 10 * Math.min(1, t)),
+          };
+          currentDefensivePositions[def.id] = stayPt;
           return;
         }
 
         if (isInsideLB || isOutsideLB) {
-          const flowX = targetSide === 'left' ? -24 : 24;
-          currentDefensivePositions[def.id] = interpolatePoints(
-            [
-              { x: def.x, y: def.y },
-              { x: def.x + flowX, y: def.y + 6 },
-            ],
-            Math.min(1, t * 1.2)
-          );
+          const flowPt: Point = {
+            x: def.x + dir * 16 * Math.min(1, t * 1.1),
+            y: Math.min(345, def.y + 8 * Math.min(1, t * 1.1)),
+          };
+          currentDefensivePositions[def.id] = flowPt;
           return;
         }
       }
 
-      // 6. VEER PLAYS (Inside Veer 22/31 & Outside Veer 24/33): Physical Blocking Boundaries & Gap Creation
+      // 6. VEER PLAYS
+      const engageT = Math.min(1, progress / 0.25);
+
       if (isDL) {
         const isBackside = targetSide === 'left' ? def.x > 515 : def.x < 485;
         const isCenterDL = def.id === 'NT' || Math.abs(def.x - 500) <= 24;
 
         if (isCenterDL) {
-          // A. Nose Tackle / 0-Tech: Center & Backside Guard Ace Scoop Block
-          // Pinned on backside hip of Center in the A-gap; CANNOT cross Center to playside!
           const backsideOffset = targetSide === 'left' ? 22 : -22;
-          if (progress < 0.14) {
-            currentDefensivePositions[def.id] = {
-              x: def.x + (backsideOffset * 0.3) * (progress / 0.14),
-              y: def.y + 4 * (progress / 0.14),
-            };
-          } else {
-            currentDefensivePositions[def.id] = {
-              x: centerPos.x + backsideOffset,
-              y: Math.min(352, centerPos.y - 16),
-            };
-          }
+          const targetPt = {
+            x: centerPos.x + backsideOffset,
+            y: Math.min(352, centerPos.y - 16),
+          };
+          currentDefensivePositions[def.id] = lerpPt({ x: def.x, y: def.y }, targetPt, engageT);
           return;
         }
 
         if (isBackside) {
           const isBacksideDE = def.id.includes('DE') || Math.abs(def.x - 500) >= 90;
           if (isBacksideDE) {
-            // Backside DE: Executes bootleg/counter contain & slow trail pursuit across the backfield.
-            // NEVER collapses into the Center! Stays in his backside edge contain lane.
             const flowDir = targetSide === 'left' ? -1 : 1;
             const squeezeX = flowDir * 14 * Math.min(1, t * 0.9);
             const stepY = 22 * Math.min(1, t * 1.1);
@@ -743,97 +696,65 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             return;
           }
 
-          // Backside Interior DT (e.g. 2i, 3, or 4-Tech): Cutoff block by Backside Tackle (LT/RT)
-          // Pinned on backside hip of the Backside Tackle at his own gap; NEVER teleported to Center!
           const cutoffOffset = targetSide === 'left' ? 22 : -22;
-          if (progress < 0.16) {
-            currentDefensivePositions[def.id] = {
-              x: def.x + (cutoffOffset * 0.25) * (progress / 0.16),
-              y: def.y + 5 * (progress / 0.16),
-            };
-          } else {
-            currentDefensivePositions[def.id] = {
-              x: backsideTacklePos.x + cutoffOffset,
-              y: Math.min(352, backsideTacklePos.y - 16),
-            };
-          }
+          const targetPt = {
+            x: backsideTacklePos.x + cutoffOffset,
+            y: Math.min(352, backsideTacklePos.y - 16),
+          };
+          currentDefensivePositions[def.id] = lerpPt({ x: def.x, y: def.y }, targetPt, engageT);
           return;
         }
 
-        // B. Playside Interior DL: Playside Down-Block
-        // Driven inside toward Center by Guard/Tackle; CANNOT cross into B-gap!
         const sealInsideOffset = targetSide === 'left' ? 24 : -24;
-        if (progress < 0.16) {
-          currentDefensivePositions[def.id] = {
-            x: def.x + (sealInsideOffset * 0.3) * (progress / 0.16),
-            y: def.y + 6 * (progress / 0.16),
-          };
-        } else {
-          currentDefensivePositions[def.id] = {
-            x: playsideGuardPos.x + sealInsideOffset,
-            y: Math.min(352, playsideGuardPos.y - 18),
-          };
-        }
+        const targetPt = {
+          x: playsideGuardPos.x + sealInsideOffset,
+          y: Math.min(352, playsideGuardPos.y - 18),
+        };
+        currentDefensivePositions[def.id] = lerpPt({ x: def.x, y: def.y }, targetPt, engageT);
         return;
       }
 
       if (isInsideLB) {
-        // Playside Inside LB (Mike/SILB): Met at second level by climbing Tackle veer-block!
         const isPlaysideILB = targetSide === 'left' ? def.x <= 510 : def.x >= 490;
         if (isPlaysideILB) {
-          // BOUNDARY CONDITION: Sealed inside by climbing Tackle; CANNOT scrape into dive seam!
           const sealInsideOffset = targetSide === 'left' ? 22 : -22;
-          if (progress < 0.30 || playsideTacklePos.y > 340) {
-            currentDefensivePositions[def.id] = {
-              x: def.x,
-              y: def.y + 16 * Math.min(1, progress / 0.30),
-            };
-          } else {
-            currentDefensivePositions[def.id] = {
-              x: playsideTacklePos.x + sealInsideOffset,
-              y: playsideTacklePos.y - 14,
-            };
-          }
+          const stepUpPt = {
+            x: def.x,
+            y: def.y + 16 * Math.min(1, progress / 0.30),
+          };
+          const sealedPt = {
+            x: playsideTacklePos.x + sealInsideOffset,
+            y: playsideTacklePos.y - 14,
+          };
+          const lbEngageT = Math.max(0, Math.min(1, (progress - 0.25) / 0.15));
+          currentDefensivePositions[def.id] = lerpPt(stepUpPt, sealedPt, lbEngageT);
           return;
         }
 
-        // Backside Inside LB: Scrapes across formation over top of Center scoop
         const flowX = targetSide === 'left' ? -22 : 22;
         currentDefensivePositions[def.id] = interpolatePoints(
-          [
-            { x: def.x, y: def.y },
-            { x: def.x + flowX * 0.5, y: def.y + 6 },
-            { x: def.x + flowX, y: def.y + 10 },
-          ],
+          [{ x: def.x, y: def.y }, { x: def.x + flowX * 0.5, y: def.y + 6 }, { x: def.x + flowX, y: def.y + 10 }],
           Math.min(1, t * 1.1)
         );
         return;
       }
 
       if (isOutsideLB) {
-        // Outside LB: Natural scrape flow and edge leverage
         const flowOutX = targetSide === 'left' ? -12 : 12;
         currentDefensivePositions[def.id] = interpolatePoints(
-          [
-            { x: def.x, y: def.y },
-            { x: def.x + flowOutX * 0.5, y: def.y + 4 },
-            { x: def.x + flowOutX, y: def.y + 8 },
-          ],
+          [{ x: def.x, y: def.y }, { x: def.x + flowOutX * 0.5, y: def.y + 4 }, { x: def.x + flowOutX, y: def.y + 8 }],
           Math.min(1, t * 1.1)
         );
         return;
       }
 
-      // Default defensive movement: step up into assigned gap and hold leverage
       const driftX = targetSide === 'left' ? -8 * t : 8 * t;
       const driftY = 6 * t;
       currentDefensivePositions[def.id] = { x: def.x + driftX, y: Math.min(360, def.y + driftY) };
     });
 
     // 7. UNIVERSAL MULTI-BODY NON-PENETRATION BOUNDARY SOLVER
-    // Guarantees no defender can phase through an offensive player while eliminating looping orbits.
-    // Boundary radius reduced to 25% of previous 27px boundary (~7px) for realistic shoulder-to-shoulder interaction.
-    const minDistance = 7; // Reduced to 25% of original 27px boundary radius
+    const minDistance = 7;
     frontConfig.players.forEach((def) => {
       const isDefDL = def.id.includes('DT') || def.id.includes('DE') || def.id.includes('NG') || def.id === 'NT' || def.y >= 335;
 
@@ -848,7 +769,7 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         : isOutsideVeer
         ? (targetSide === 'left'
           ? ((def.id === 'WOLB' || def.id === 'WLB' || !!def.weakPitchKey) && def.id !== 'LCB' && def.id !== 'RCB' && !isDefDL)
-          : ((def.id === 'SOLB' || def.id === 'SLB' || def.id === 'SS' || !!def.isPitchKey) && def.id !== 'LCB' && def.id !== 'RCB' && !isDefDL))
+          : ((def.id === 'SOLB' || def.id === 'SLB' || def.id === 'SS' || !!def.isPitchKey) && def.id !== 'RCB' && def.id !== 'LCB' && !isDefDL))
         : false);
 
       const diveBackId = isOptionPlay
@@ -859,14 +780,11 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         : (targetSide === 'left' ? 'LH' : 'RH');
 
       Object.entries(currentOffensivePositions).forEach(([offId, offPt]) => {
-        // Allow tackle contact ONLY between designated read-key tackler and their specific target:
         if (isActDive) {
-          // #1 crashes to tackle ONLY the dive back at the mesh; #1 CANNOT sit on or phase into QB!
           if (diveBehavior === 'crash' && offId === diveBackId) {
             return;
           }
         } else if (isActPitch) {
-          // #2 Pitch Key tackles QB on commit_qb; or tracks pitch back on feather_pitch
           if (pitchBehavior === 'commit_qb' && offId === 'QB') {
             return;
           }
@@ -883,8 +801,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         const dist = Math.hypot(dx, dy);
 
         if (dist < minDistance) {
-          // Boundary violation! Apply subtle physical contact deflection (25% radius)
-          // Nudges defender slightly away from blocker along contact normal without looping orbit
           const penetration = minDistance - dist;
           const nx = dist > 0.1 ? dx / dist : (targetSide === 'left' ? -1 : 1);
           const ny = dist > 0.1 ? dy / dist : 0;
@@ -920,7 +836,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       return interpolatePoints([currentOffensivePositions.C, currentOffensivePositions.QB], snapT);
     }
 
-    // Power Pass (Play-Action Flood): Fake to back, gather drop, deliver pass to selected receiver
     if (isPowerPass) {
       let targetPlayerId = targetSide === 'left' ? 'XTE' : 'YTE';
       let releaseProgress = 0.65;
@@ -928,31 +843,26 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       let loftAmount = 14;
 
       if (powerPassReceiver === 'arrow') {
-        // 1st Read: Arrow route into flat (RH on right, LH on left)
         targetPlayerId = targetSide === 'left' ? 'LH' : 'RH';
         releaseProgress = 0.60;
         catchProgress = 0.76;
         loftAmount = 10;
       } else if (powerPassReceiver === 'whip') {
-        // 2nd Read: 7-10 Yd Dig across middle (YTE on right, XTE on left)
         targetPlayerId = targetSide === 'left' ? 'XTE' : 'YTE';
         releaseProgress = 0.65;
         catchProgress = 0.80;
         loftAmount = 14;
       } else if (powerPassReceiver === 'corner') {
-        // 3rd Read: Post-Corner / Boundary Vertical (XTE on right, YTE on left)
         targetPlayerId = targetSide === 'left' ? 'YTE' : 'XTE';
         releaseProgress = 0.68;
         catchProgress = 0.86;
         loftAmount = 24;
       } else if (powerPassReceiver === 'post') {
-        // 4th Read: Z (W) Deep Inside Post
         targetPlayerId = 'W';
         releaseProgress = 0.73;
         catchProgress = 0.89;
         loftAmount = 26;
       } else {
-        // Default to 1st Read: Arrow
         targetPlayerId = targetSide === 'left' ? 'LH' : 'RH';
         releaseProgress = 0.60;
         catchProgress = 0.76;
@@ -968,7 +878,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       if (progress < catchProgress) {
         const passT = (progress - releaseProgress) / (catchProgress - releaseProgress);
         const basePt = interpolatePoints([qbPos, receiverPos], passT);
-        // Realistic pass flight loft arc in negative Y
         const loft = Math.sin(passT * Math.PI) * loftAmount;
         return { x: basePt.x, y: basePt.y - loft };
       }
@@ -976,18 +885,18 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     }
 
     // Power (34 Power / 23 Power):
-    // Runner takes hesitation step to allow guard to clear; handoff is made when 1 back and runner mesh at 0.38-0.42
+    // 2-back crosses behind 1 to fill pulling guard's gap; 3-back holds extended pause
+    // to let pulling guard reach the edge, meshes with 1 at 0.56-0.62, and hits the 4-hole.
     if (isPower) {
       const runnerId = targetSide === 'left' ? 'RH' : 'LH';
       const qbPos = currentOffensivePositions.QB;
       const runnerPos = currentOffensivePositions[runnerId] || qbPos;
 
-      if (progress < 0.38) {
+      if (progress < 0.56) {
         return qbPos;
       }
-      if (progress <= 0.42) {
-        // Handoff occurs cleanly when the 1 back and ball runner mesh
-        const handoffT = (progress - 0.38) / 0.04;
+      if (progress <= 0.62) {
+        const handoffT = (progress - 0.56) / 0.06;
         return {
           x: qbPos.x + (runnerPos.x - qbPos.x) * handoffT,
           y: qbPos.y + (runnerPos.y - qbPos.y) * handoffT,
@@ -996,21 +905,15 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       return runnerPos;
     }
 
-    // Trap (20 Trap / 30 Trap):
-    // 1-back takes snap, spins 180° to fake to off RB sweeping behind 1.
-    // Primary RB takes one large step as if running for pitch to outside, then comes back to 1 for the mesh.
-    // Handoff is made when 1 and primary RB mesh at progress 0.50-0.60
     if (isTrap) {
-      const primaryRunnerId = targetSide === 'left' ? 'LH' : 'RH';
+      const primaryRunnerId = targetSide === 'right' ? 'RH' : 'LH';
       const qbPos = currentOffensivePositions.QB;
       const runnerPos = currentOffensivePositions[primaryRunnerId] || qbPos;
 
       if (progress < 0.50) {
-        // Ball stays in 1-back's hands as 1 spins 180° and fakes to off RB sweeping behind 1
         return qbPos;
       }
       if (progress <= 0.60) {
-        // Direct handoff into primary RB's pocket at the exact mesh contact point (zero teleporting)
         const handoffT = (progress - 0.50) / 0.10;
         return {
           x: qbPos.x + (runnerPos.x - qbPos.x) * handoffT,
@@ -1020,7 +923,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       return runnerPos;
     }
 
-    // Option plays (22/31 Veer & 24/33 Veer)
     const diveBackId = isOptionPlay
       ? (targetSide === 'left' ? 'LH' : 'RH')
       : (targetSide === 'left' ? 'RH' : 'LH');
@@ -1031,58 +933,45 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     const qbPos = currentOffensivePositions.QB;
     const divePos = currentOffensivePositions[diveBackId] || qbPos;
 
-    // Before mesh ride begins (progress < 0.12): 1-back (QB) holds ball firmly from snap
     if (progress < 0.12) {
       return qbPos;
     }
 
-    // During the quick mesh ride in the backfield (progress 0.12 to 0.26):
-    // 1-Back (QB) and Dive Back ride together just long enough to read #1 Dive Key.
     if (progress <= 0.26) {
       if (simResult.ballCarrierSequence.diveGive) {
-        // Give is made during the mesh: smoothly seats into dive back's pocket as they mesh
         const meshT = (progress - 0.12) / 0.14;
         return {
           x: qbPos.x + (divePos.x - qbPos.x) * meshT,
           y: qbPos.y + (divePos.y - qbPos.y) * meshT,
         };
       }
-      // On QB pull (keep or pitch), 1-back keeps ball in chest during the mesh read
       return qbPos;
     }
 
-    // After quick mesh read completion (progress > 0.26):
     if (simResult.ballCarrierSequence.diveGive) {
-      // Dive back attacks vertically through the seam with the ball
       return divePos;
     }
 
-    // If pulling: 1 attacks along the backfield track
     if (simResult.ballCarrierSequence.pitchTriggered) {
-      // 1-back attacks #2 in the backfield until #2 commits to 1
       if (progress < 0.54) {
         return qbPos;
       }
       const pitchBackPos = currentOffensivePositions[pitchBackId] || qbPos;
       if (progress < 0.64) {
-        // Pitch happens IN THE BACKFIELD (backward/lateral from 1 to pitch back)
         const pitchFlightT = (progress - 0.54) / 0.10;
         return {
           x: qbPos.x + (pitchBackPos.x - qbPos.x) * pitchFlightT,
           y: qbPos.y + (pitchBackPos.y - qbPos.y) * pitchFlightT,
         };
       }
-      // Pitch back has secured the pitch in the backfield and carries it upfield
       return pitchBackPos;
     }
 
-    // 1 keeper: QB cuts upfield inside pitch key
     return qbPos;
   };
 
   const ballPos = getFootballPosition();
 
-  // Field landmarks along the Line of Scrimmage
   const gapMarkers = [
     { label: 'D-Gap', x: 332 },
     { label: 'C-Gap', x: 380 },
@@ -1094,7 +983,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
     { label: 'D-Gap', x: 668 },
   ];
 
-  // Colors based on active field theme
   const themeBg = activeTheme === 'chalkboard' ? '#03070A' : activeTheme === 'high_contrast' ? '#05090D' : '#060D12';
   const stripeA = activeTheme === 'chalkboard' ? '#03070A' : activeTheme === 'high_contrast' ? '#060A0E' : '#060E13';
   const stripeB = activeTheme === 'chalkboard' ? '#060B10' : activeTheme === 'high_contrast' ? '#0B1218' : '#09161F';
@@ -1107,7 +995,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
       style={{ backgroundColor: themeBg }}
       className="relative w-full rounded-2xl border border-[#162A33] overflow-hidden select-none shadow-2xl"
     >
-      {/* Top tactical HUD strip inside canvas */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#050B0E]/95 border-b border-[#162A33] text-xs">
         <div className="flex items-center gap-3 text-slate-300">
           <span className="font-bold text-white tracking-wide font-mono">{play.code}</span>
@@ -1125,7 +1012,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           )}
         </div>
 
-        {/* Tactical Field Visual Contrast Switcher */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-[#091217] border border-teal-500/30 rounded-lg text-[11px] font-mono">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -1146,7 +1032,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         </div>
       </div>
 
-      {/* Main Responsive SVG Chalkboard with guaranteed dark background */}
       <svg
         ref={svgRef}
         viewBox="0 0 1000 620"
@@ -1163,7 +1048,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
         onPointerLeave={handlePointerCancelSvg}
       >
         <defs>
-          {/* Arrowhead markers */}
           <marker id="arrow-dive" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#F59E0B" />
           </marker>
@@ -1179,7 +1063,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           <marker id="arrow-custom" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#2DD4BF" />
           </marker>
-          {/* Coach Chalk Palette Arrowhead Markers */}
           <marker id="arrow-FACC15" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#FACC15" />
           </marker>
@@ -1200,10 +1083,8 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           </marker>
         </defs>
 
-        {/* Solid Field Base Rect (Guarantees NEVER white!) */}
         <rect x="0" y="0" width="1000" height="620" fill={themeBg} />
 
-        {/* Direct Solid Turf Yard Bands (No SVG pattern dependencies!) */}
         {[0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600].map((yVal, i) => (
           <rect
             key={`band-${yVal}`}
@@ -1215,7 +1096,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           />
         ))}
 
-        {/* Yard Lines & Numbers */}
         {[90, 150, 210, 270, 330, 390, 450, 510, 570].map((yVal, i) => (
           <g key={yVal}>
             <line
@@ -1228,7 +1108,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
               strokeWidth={yVal === 390 ? 2.8 : 1.2}
               strokeDasharray={yVal === 390 ? '8 6' : undefined}
             />
-            {/* Hash marks */}
             <line x1="330" y1={yVal - 6} x2="330" y2={yVal + 6} stroke={yardLineColor} strokeOpacity={0.35} strokeWidth="1.8" />
             <line x1="670" y1={yVal - 6} x2="670" y2={yVal + 6} stroke={yardLineColor} strokeOpacity={0.35} strokeWidth="1.8" />
             {i % 2 === 1 && yVal !== 390 && (
@@ -1244,7 +1123,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           </g>
         ))}
 
-        {/* Optional Gap Labels & Split Guides */}
         {showGapLabels && shouldShowLabels && !isBlankPlay && (
           <g>
             {gapMarkers.map((g, idx) => (
@@ -1259,7 +1137,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           </g>
         )}
 
-        {/* Schematic Paths for All 11 Offensive Players */}
         {showBlockingAngles &&
           Object.entries(simResult.paths).map(([pid, pathObj]) => {
             const offset = customOffsets[pid] || { x: 0, y: 0 };
@@ -1321,7 +1198,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             );
           })}
 
-        {/* Pitch Relationship Dashed Line on Option Plays (Inside & Outside Veer) - Clean without floating text */}
         {(isInsideVeer || isOutsideVeer || play.playType === 'Triple Option') && (
           <g opacity="0.85">
             {(() => {
@@ -1344,7 +1220,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           </g>
         )}
 
-        {/* Custom Coach Chalkboard Notations (Freehand Paths & Arrows) */}
         <g id="offense-coach-chalk-layer" style={{ pointerEvents: 'none' }}>
           {customArrows.map((item) => {
             if (item.type === 'freehand' && item.points && item.points.length >= 2) {
@@ -1360,7 +1235,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                 />
               );
             }
-            // Arrow notation
             const start = item.start || (item.points ? item.points[0] : null);
             const end = item.end || (item.points ? item.points[item.points.length - 1] : null);
             if (!start || !end) return null;
@@ -1383,7 +1257,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             );
           })}
 
-          {/* In-Progress Stroke Preview */}
           {currentStrokePoints && currentStrokePoints.length >= 1 && (
             penMode === 'arrow' && drawingStart && drawingCurrent ? (
               <g>
@@ -1412,7 +1285,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           )}
         </g>
 
-        {/* Defensive Players (11 Defenders) with Adaptive Key Halos */}
         {!hideDefense &&
           frontConfig.players.map((def) => {
             const pos = getAnimatedDefenderPoint(def);
@@ -1422,21 +1294,12 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             const isInsideVeerPitch = isInsideVeer && (targetSide === 'left' ? (!!def.weakPitchKey && def.id !== 'LCB' && def.id !== 'RCB') : (!!def.isPitchKey && def.id !== 'LCB' && def.id !== 'RCB'));
             const isOutsideVeerDive = isOutsideVeer && (targetSide === 'left' ? (!!def.weakPitchKey || def.id === 'WDE') : (!!def.isPitchKey || def.id === 'SDE'));
             const isOutsideVeerPitch = isOutsideVeer && (targetSide === 'left' ? ((def.id === 'WOLB' || def.id === 'WLB' || !!def.weakPitchKey) && def.id !== 'LCB' && def.id !== 'RCB') : ((def.id === 'SOLB' || def.id === 'SLB' || def.id === 'SS' || !!def.isPitchKey) && def.id !== 'RCB' && def.id !== 'LCB'));
-            const isTrapKickout = isTrap && (targetSide === 'left' ? (def.id === 'LDT' || def.id === 'WDT' || def.id === 'NT' || !!def.weakDiveKey) : (def.id === 'RDT' || def.id === 'SDT' || def.id === 'NT' || !!def.isDiveKey));
+            const isTrapKickout = isTrap && (targetSide === 'right' ? (def.id === 'SDE' || !!def.isPitchKey) : (def.id === 'WDE' || !!def.weakPitchKey));
             const isPowerKickout = isPower && (targetSide === 'left' ? (def.id === 'WDE' || !!def.weakPitchKey) : (def.id === 'SDE' || !!def.isPitchKey));
-            const isPowerIso = isPower && (def.id === 'MLB' || def.id === 'SLB' || def.id === 'SILB');
+            const isPowerPlaysideKey = isPower && (targetSide === 'left' ? (def.id === 'MLB' || def.id === 'WLB') : (def.id === 'MLB' || def.id === 'SILB'));
 
             const hasRedKey = isInsideVeerDive || isOutsideVeerDive || isPowerKickout || isTrapKickout;
-            const hasTealKey = isInsideVeerPitch || isOutsideVeerPitch || isPowerIso;
-
-            let keyText = '';
-            if (isInsideVeerDive) keyText = '#1 DIVE KEY (DT)';
-            else if (isOutsideVeerDive) keyText = '#1 DIVE KEY (EMLOS)';
-            else if (isInsideVeerPitch) keyText = '#2 PITCH KEY (EMLOS)';
-            else if (isOutsideVeerPitch) keyText = '#2 PITCH KEY (OVERHANG)';
-            else if (isTrapKickout) keyText = targetSide === 'left' ? 'RG TRAP TARGET' : 'LG TRAP TARGET';
-            else if (isPowerKickout) keyText = targetSide === 'left' ? 'RG KICKOUT TARGET' : 'LG KICKOUT TARGET';
-            else if (isPowerIso) keyText = targetSide === 'left' ? 'LH LEAD ISO TARGET' : 'RH LEAD ISO TARGET';
+            const hasTealKey = isInsideVeerPitch || isOutsideVeerPitch || isPowerPlaysideKey;
 
             return (
               <g
@@ -1494,7 +1357,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                   <circle r="17.6" fill="#14B8A6" fillOpacity="0.18" stroke="#14B8A6" strokeWidth="1.2" strokeDasharray="3 2" />
                 )}
 
-                {/* Defender Node */}
                 <polygon
                   points="0,-12 12,0 0,12 -12,0"
                   fill={hasRedKey ? '#DC2626' : hasTealKey ? '#0D9488' : '#0B171E'}
@@ -1502,7 +1364,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                   strokeWidth={isSelected ? 2.4 : 1.6}
                 />
 
-                {/* Defender Node Text (hidden if labels are toggled off) */}
                 {shouldShowLabels && (
                   <text
                     x="0"
@@ -1520,7 +1381,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             );
           })}
 
-        {/* Offensive Players (11 Players) - Black & Teal Theme (Scaled to 80%) */}
         {Object.entries(baseOffense).map(([pid, meta]) => {
           const pos = currentOffensivePositions[pid] || { x: meta.x, y: meta.y };
           const isSelected = selectedPlayerId === pid;
@@ -1544,7 +1404,12 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
             stroke = isPowerPass && isFinalCarrier ? '#E9D5FF' : '#5EEAD4';
           }
 
-          const isPullingGuard = (isPower || isCounter) && (targetSide === 'left' ? pid === 'RG' : pid === 'LG');
+          const isPullingGuard = isPower
+            ? (targetSide === 'left' ? pid === 'RG' : pid === 'LG')
+            : isCounter
+            ? (targetSide === 'right' ? pid === 'LG' : pid === 'RG')
+            : false;
+
           if (isPullingGuard) {
             fill = '#115E59';
             stroke = '#A7F3D0';
@@ -1599,10 +1464,8 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                 />
               )}
 
-              {/* Highlight Power Pass Targets & Selected Receiver Option */}
               {isPowerPass && (
                 <>
-                  {/* Read 1: Arrow Flat (RH on Right, LH on Left) */}
                   {(targetSide === 'left' ? pid === 'LH' : pid === 'RH') && (
                     <circle
                       r={isFinalCarrier ? 20.8 : 17.6}
@@ -1614,7 +1477,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                     />
                   )}
 
-                  {/* Read 2: Dig Route (YTE on Right, XTE on Left) */}
                   {(targetSide === 'left' ? pid === 'XTE' : pid === 'YTE') && (
                     <circle
                       r={isFinalCarrier ? 20.8 : 17.6}
@@ -1626,7 +1488,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                     />
                   )}
 
-                  {/* Read 3: Post-Corner (XTE on Right, YTE on Left) */}
                   {(targetSide === 'left' ? pid === 'YTE' : pid === 'XTE') && (
                     <circle
                       r={isFinalCarrier ? 20.8 : 17.6}
@@ -1638,7 +1499,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                     />
                   )}
 
-                  {/* Read 4: Z Deep Post (W) */}
                   {pid === 'W' && (
                     <circle
                       r={isFinalCarrier ? 20.8 : 17.6}
@@ -1672,7 +1532,6 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
                 />
               )}
 
-              {/* Offensive Player Label (hidden if labels are toggled off) */}
               {shouldShowLabels && (
                 <text
                   x="0"
@@ -1690,50 +1549,45 @@ export const TacticalFieldCanvas: React.FC<TacticalFieldCanvasProps> = ({
           );
         })}
 
-        {/* Animated Football */}
         <g transform={`translate(${ballPos.x.toFixed(1)}, ${(ballPos.y - 11).toFixed(1)})`}>
           <ellipse rx="6.8" ry="4.4" fill="#B45309" stroke="#FEF3C7" strokeWidth="1.2" transform="rotate(-20)" />
           <line x1="-3.2" y1="-0.8" x2="3.2" y2="0.8" stroke="#FEF3C7" strokeWidth="1" />
         </g>
       </svg>
 
-      {/* Bottom Legend & Live Coaching Explanation Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-3 bg-[#060D11] border-t border-[#162A33] text-xs">
         <div className="flex flex-wrap items-center gap-4 text-slate-300">
           {isTrap ? (
             <>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#F59E0B] inline-block" /> {targetSide === 'left' ? '3-Back (LH)' : '2-Back (RH)'} Pitch-Fake Step & Cutback
+                <span className="w-3 h-0.5 bg-[#F59E0B] inline-block" /> {targetSide === 'right' ? '2-Back (RH)' : '3-Back (LH)'} Timing Step & 0-Hole Cut
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#FBBF24] inline-block" /> Center Backside Seal (NT/DT)
+                <span className="w-3 h-0.5 bg-[#FBBF24] inline-block" /> Center Seal & Mirrored Veer Fake
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#0D9488] inline-block" /> {targetSide === 'left' ? '2-Back (RH)' : '3-Back (LH)'} Fake Through B-Gap to Backer
+                <span className="w-3 h-0.5 bg-[#FFFFFF] inline-block" /> {targetSide === 'right' ? 'LG' : 'RG'} Pull & Trap Kickout
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#FFFFFF] inline-block" /> {targetSide === 'left' ? 'RG' : 'LG'} Pull & Trap Kickout
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rotate-45 bg-[#DC2626] inline-block" /> Trap Kickout Target
+                <span className="w-2.5 h-2.5 rotate-45 bg-[#DC2626] inline-block" /> Trap Kickout Target DE
               </span>
             </>
           ) : isPower ? (
             <>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#F59E0B] inline-block" /> {targetSide === 'left' ? 'RH' : 'LH'} Hesitation & Power Path
+                <span className="w-3 h-0.5 bg-[#F59E0B] inline-block" /> {targetSide === 'left' ? 'RH' : 'LH'} Pause & 4-Hole Power
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#FFFFFF] inline-block" /> {targetSide === 'left' ? 'RG' : 'LG'} Pull & Kickout
+                <span className="w-3 h-0.5 bg-[#FFFFFF] inline-block" /> {targetSide === 'left' ? 'RG' : 'LG'} Pull & Edge Kickout
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-[#94A3B8] inline-block" /> {targetSide === 'left' ? 'LH' : 'RH'} Lead ISO Block
+                <span className="w-3 h-0.5 bg-[#94A3B8] inline-block" /> {targetSide === 'left' ? 'LH' : 'RH'} Cross & Fill Guard Gap
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rotate-45 bg-[#DC2626] inline-block" /> Kickout Target
               </span>
             </>
-) : isPowerPass ? (
+          ) : isPowerPass ? (
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-0.5 bg-[#14B8A6] inline-block" /> 1) 2-Back Arrow (Flat)

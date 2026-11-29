@@ -1783,113 +1783,160 @@ export const VEER_PLAYBOOK: PlayDefinition[] = [
     },
   },
 
-  // 3. TRAP (20/30 TRAP)
+// 3. TRAP (20/30 TRAP)
   {
     id: '20-trap',
     code: '20 TRAP',
     name: '20/30 Trap',
-    subtitle: 'Center Seals NT/DT to Backside — 1 Spins 180° Fake — Fake Runs Through B-Gap Off Strong OT Hip to Backer — Primary RB Pitch-Fake Step & Mesh',
+    subtitle: 'Mirrored Fake 22/31 Veer — ~0.5s Timing Step & 0-Hole Cut — Guard Kickout — MOF Burst',
     seriesTag: 'Core 03',
     playType: 'Misdirection Trap',
-    targetGap: 'Playside 0-Hole / A-Gap Quick Trap',
-    primaryReadLabel: 'Center Backside Seal & Pulling Guard Trap Kickout',
-    secondaryReadLabel: 'Interior DL Penetration / LB Flow',
+    targetGap: '0-Hole Off Center Hip (Behind Pulling Guard Kickout)',
+    primaryReadLabel: 'Pulling Guard Kickout & Runner Cut Across 0-Hole',
+    secondaryReadLabel: 'Mirrored Veer Fake Direction & Safety Angles Down MOF',
     summary:
-      'The signature 20/30 Trap misdirection play (20 Trap to the right, 30 Trap to the left). The Center engages the NT or DT right in front of him and seals him to the backside. 1-back takes the snap and spins 180 degrees to fake to the off RB sweeping behind 1. The fake runner continues downhill running through the B-gap off the Strong OT hip and climbs to block the linebacker. Meanwhile, the primary RB takes one large step as if running for a pitch to his outside, then comes back to 1 for the mesh handoff and explodes through the trap seam behind the pulling Guard\'s kickout block.',
+      'Presented with mirrored Veer option action—Fake 22 Veer on Trap Left or Fake 31 Veer on Trap Right—while the trap runner takes a ~0.5s timing step, meshes with 1, and cuts across the 0-hole behind a pulling guard kickout block to burst down the middle of the field.',
     whenToCall:
-      'When defensive tackles penetrate aggressively upfield or linebackers flow hard to outside veer/pitch flow.',
+      'When running a mirrored Fake 22 Veer (Trap Left) or Fake 31 Veer (Trap Right) to hold the edge/option defenders while hitting the 0-hole behind the pulling guard kickout.',
     qbDecisionMatrix: {
-      crashPull: 'Center seals to the backside with the NT or DT right in front of him. Backside Guard pulls flat behind Center to kick out trap defender.',
-      squeezeGive: '1-back spins 180° to fake to off RB; the fake runs through the B-gap off the Strong OT hip and climbs to the linebacker. Primary RB takes pitch-fake step outside, then comes back to 1 for the mesh.',
-      pitchPhase: 'Primary RB secures direct mesh handoff from 1 and explodes through the quick trap seam into the secondary.',
+      crashPull: 'Pulling guard triggers across to kick out the playside/target DE while interior linemen seal inside lanes with 3-foot splits.',
+      squeezeGive: '1 opens toward the mirrored Veer mesh as the trap back takes a ~0.5s timing step before cutting across the 0-hole.',
+      pitchPhase: '1 and the option back carry out the mirrored Veer fake to hold defensive flow and safeties while the trap runner bursts down the MOF.',
     },
     coachingPhases: [
       {
         phase: 1,
         timeRange: [0, 0.25],
-        title: 'Phase 1: Center Backside Seal & 180° Spin Fake',
-        detail: 'Center seals to the backside with the NT or DT right in front of him. 1-back takes snap and executes a rapid 180° spin to fake to off RB sweeping behind 1.',
+        title: 'Phase 1: Mirrored Veer Fake & Timing Step',
+        detail: '1 opens for the mirrored Veer mesh while the trap back takes a ~0.5s timing step; pulling guard triggers immediately.',
       },
       {
         phase: 2,
         timeRange: [0.25, 0.50],
-        title: 'Phase 2: Fake B-Gap Track & Primary RB Pitch-Fake Step',
-        detail: 'The fake runner attacks downhill running through the B-gap off the Strong OT hip and climbs to backer. Primary RB takes one large explosive step to his outside as if running for a pitch.',
+        title: 'Phase 2: Mesh Handoff, Guard Pull & 0-Hole Cut',
+        detail: 'Trap runner secures the handoff and cuts tight across the 0-hole as the pulling guard arrives to kick out the target DE.',
       },
       {
         phase: 3,
-        timeRange: [0.50, 0.70],
-        title: 'Phase 3: Backfield Mesh & Trap Kickout',
-        detail: 'Primary RB comes back to 1 for the mesh handoff. Pulling Guard kicks out the penetrated lineman to blow open the trap lane.',
+        timeRange: [0.50, 0.75],
+        title: 'Phase 3: Option Fake Carry-Out & Kickout',
+        detail: '1 and the option back carry out the mirrored Veer fake while the pulling guard completes the kickout.',
       },
       {
         phase: 4,
-        timeRange: [0.70, 1.0],
-        title: 'Phase 4: North-South Trap Burst',
-        detail: 'Primary RB secures handoff and explodes vertically through the trap seam into the second level.',
+        timeRange: [0.75, 1.0],
+        title: 'Phase 4: Burst Down the MOF',
+        detail: 'Trap runner keeps shoulders square through the seam and accelerates vertically down the middle of the field.',
       },
     ],
     positionRules: TRAP_POSITION_RULES,
-    getOffensivePaths: (_front, _diveBehavior, _pitchBehavior, eleventhMode, xMode = 'tight_x', zSide = 'right', targetSide = 'right') => {
-      const base = getBaseOffensiveAlignment(eleventhMode, xMode, zSide);
+    getOffensivePaths: (
+      _front,
+      _diveBehavior,
+      _pitchBehavior,
+      eleventhMode,
+      xMode = 'tight_x',
+      zSide = 'right',
+      targetSide = 'right',
+      ySide = 'left'
+    ) => {
+      const base = getBaseOffensiveAlignment(eleventhMode, xMode, zSide, ySide);
 
-      const rawPaths: Record<string, { role: OffensivePathDef['roleType']; points: Point[]; label?: string }> = {
-        // Center seals to the backside with the NT or DT right in front of him
-        C: { role: 'block_down', points: [base.C, { x: 496, y: 362 }, { x: 472, y: 338 }] },
-        // Backside Guard pulls flat across behind Center to trap/kick out penetrated lineman
-        LG: { role: 'block_pull', points: [base.LG, { x: 476, y: 405 }, { x: 520, y: 400 }, { x: 555, y: 365 }, { x: 565, y: 330 }] },
-        // Playside Guard releases inside to second level (LB) to let trap lineman penetrate
-        RG: { role: 'block_down', points: [base.RG, { x: 536, y: 350 }, { x: 528, y: 285 }] },
-        // Playside Tackle (Strong OT) climbs to second level / seals inside; fake runs off Strong OT inside hip
-        RT: { role: 'block_down', points: [base.RT, { x: 596, y: 350 }, { x: 605, y: 280 }] },
-        YTE: { role: 'block_down', points: [base.YTE, { x: 630, y: 350 }, { x: 615, y: 290 }] },
-        LT: { role: 'block_scoop', points: [base.LT, { x: 418, y: 355 }, { x: 428, y: 325 }] },
+      // Trap Left = Fake 22 Veer (-1); Trap Right = Fake 31 Veer (+1) — strictly mirrored
+      const trapRight = targetSide === 'right';
+      const dir: -1 | 1 = trapRight ? 1 : -1;
+
+      const runnerId = trapRight ? 'RH' : 'LH';
+      const fakePitchBackId = trapRight ? 'LH' : 'RH';
+      const pullingGuardId = trapRight ? 'LG' : 'RG';
+      const sealingGuardId = trapRight ? 'RG' : 'LG';
+
+      const runnerBase = base[runnerId];
+      const fakePitchBase = base[fakePitchBackId];
+      const pullGuardBase = base[pullingGuardId];
+      const sealGuardBase = base[sealingGuardId];
+
+      const kickoutTarget: Point = trapRight
+        ? { x: 652, y: 346 }
+        : { x: 348, y: 346 };
+
+      const zeroHoleX = 500 + dir * 4;
+
+      const paths: Record<string, { role: OffensivePathDef['roleType']; points: Point[]; label?: string }> = {
+        // Center seals backside/A-gap to protect the 0-hole seam
+        C: {
+          role: 'block_down',
+          points: [
+            base.C,
+            { x: 500 - dir * 8, y: 362 },
+            { x: 500 - dir * 26, y: 336 },
+          ],
+        },
+        // Non-pulling guard seals inside/down
+        [sealingGuardId]: {
+          role: 'block_down',
+          points: [
+            sealGuardBase,
+            { x: sealGuardBase.x + dir * 4, y: 354 },
+            { x: sealGuardBase.x + dir * 2, y: 290 },
+          ],
+        },
+        // Pulling guard pulls across to kick out the DE on `targetSide`
+        [pullingGuardId]: {
+          role: 'block_pull',
+          points: [
+            pullGuardBase,
+            { x: 500 - dir * 22, y: 412 },
+            { x: 500 + dir * 68, y: 406 },
+            { x: 500 + dir * 136, y: 368 },
+            kickoutTarget,
+          ],
+        },
+        // Tackles & TE seal/climb with 3-foot splits
+        LT: { role: 'block_down', points: [base.LT, { x: 398, y: 352 }, { x: 392, y: 286 }] },
+        RT: { role: 'block_scoop', points: [base.RT, { x: 598, y: 354 }, { x: 604, y: 288 }] },
+        YTE: { role: 'block_down', points: [base.YTE, { x: 632, y: 350 }, { x: 622, y: 284 }] },
         XTE: {
           role: 'block_veer',
           points: xMode === 'wide_x'
             ? [base.XTE, { x: 200, y: 340 }, { x: 250, y: 260 }]
-            : [base.XTE, { x: 400, y: 330 }, { x: 470, y: 210 }],
+            : [base.XTE, { x: 364, y: 332 }, { x: 336, y: 225 }],
         },
         W: { role: 'block_veer', points: [base.W, { x: base.W.x + 20, y: 330 }, { x: 740, y: 240 }] },
-        // 1-Back (QB): takes snap, spins 180° to fake to off RB (LH) on sweep behind 1, squares to primary RB (RH) for mesh handoff, then boots away
+        // 1-Back (QB): opens toward mesh, hands off, then carries out mirrored Veer fake in `dir`
         QB: {
           role: 'qb',
           points: [
             base.QB,
-            { x: 500, y: 424 }, // takes snap, spins 180° facing backfield
-            { x: 512, y: 422 }, // fakes to off RB (LH) sweeping behind 1 and turns back to primary RB
-            { x: 518, y: 418 }, // meets primary RB (RH) at mesh point for clean handoff
-            { x: 460, y: 435 }, // bootleg fake away to freeze backside contain
-            { x: 400, y: 415 },
+            { x: 500 + dir * 14, y: 434 },
+            { x: 500 + dir * 75, y: 438 },
+            { x: 500 + dir * 175, y: 425 },
           ],
         },
-        // Off RB (LH on 20 Trap, The Fake): runs sweep behind 1, takes 180° fake, runs through B-gap off Strong OT hip, and climbs to backer
-        LH: {
+        // Trap Runner: ~0.5s timing step forward, mesh handoff with 1, cuts across 0-hole & bursts down MOF
+        [runnerId]: {
           role: 'dive',
           points: [
-            base.LH,
-            { x: 468, y: 448 }, // accelerates on sweep track
-            { x: 504, y: 430 }, // sweeps tightly behind 1 taking 180° spin fake
-            { x: 580, y: 395 }, // bends downhill aiming off the Strong OT (RT) hip
-            { x: 584, y: 340 }, // runs through B-gap off Strong OT hip across LOS
-            { x: 576, y: 220 }, // climbs to second level and locks onto linebacker
+            runnerBase,
+            { x: runnerBase.x + dir * 4, y: 462 },
+            { x: 500 + dir * 14, y: 434 },
+            { x: zeroHoleX, y: 388 },
+            { x: zeroHoleX, y: 275 },
+            { x: 500, y: 150 },
           ],
         },
-        // Primary RB (RH on 20 Trap): takes one large step as if running for pitch to outside, then comes back to 1 for the mesh
-        RH: {
-          role: 'dive',
+        // Option/Pitch Fake Back: runs mirrored Veer pitch/fake track in `dir`
+        [fakePitchBackId]: {
+          role: 'pitch',
           points: [
-            base.RH,
-            { x: 620, y: 478 }, // one large step as if running for a pitch to his outside right!
-            { x: 558, y: 445 }, // plants on outside foot and cuts sharply back inside toward 1
-            { x: 518, y: 418 }, // meets 1 for backfield mesh and receives direct handoff
-            { x: 522, y: 350 }, // bursts through trap seam opened by Center backside seal & pulling LG
-            { x: 525, y: 155 }, // explosive breakaway into the secondary
+            fakePitchBase,
+            { x: fakePitchBase.x + dir * 36, y: 478 },
+            { x: fakePitchBase.x + dir * 95, y: 468 },
+            { x: fakePitchBase.x + dir * 195, y: 454 },
+            { x: fakePitchBase.x + dir * 285, y: 432 },
           ],
         },
       };
-
-      const paths = targetSide === 'left' ? mirrorPaths(rawPaths) : rawPaths;
 
       return {
         paths,
@@ -1897,79 +1944,81 @@ export const VEER_PLAYBOOK: PlayDefinition[] = [
           diveGive: true,
           qbKeep: false,
           pitchTriggered: false,
-          finalCarrier: targetSide === 'left' ? 'LH' : 'RH',
-          outcomeLabel: targetSide === 'left' ? 'DIRECT HANDOFF TO 3 (30 Trap)' : 'DIRECT HANDOFF TO 2 (20 Trap)',
-          expectedYards: '+11.5 Yds (Quick Trap Seam)',
-          coachingExplanation:
-            'The Center sealed to the backside with the NT/DT right in front of him. 1-back spun 180° to fake to the off RB, who ran through the B-gap off the Strong OT hip and climbed to the linebacker. Primary RB took one large pitch-fake step outside, then came back to 1 for the mesh, taking the handoff and bursting through the trap seam behind the pulling Guard\'s kickout block.',
+          finalCarrier: runnerId,
+          outcomeLabel: trapRight ? 'TRAP RIGHT (FAKE 31 VEER)' : 'TRAP LEFT (FAKE 22 VEER)',
+          expectedYards: '+12.5 Yds (0-Hole Kickout & MOF Seam)',
+          coachingExplanation: trapRight
+            ? 'Fake 31 Veer action right while the trap runner takes a ~0.5s timing step, meshes with 1, cuts across the 0-hole behind LG kicking out the right DE, and bursts down the MOF.'
+            : 'Fake 22 Veer action left while the trap runner takes a ~0.5s timing step, meshes with 1, cuts across the 0-hole behind RG kicking out the left DE, and bursts down the MOF.',
         },
       };
     },
   },
 
-  // 4. POWER (34/23 POWER)
+// 4. POWER (34/23 POWER)
   {
     id: '34-power',
     code: '34 POWER',
     name: '34/23 Power',
-    subtitle: 'Runner Takes Hesitation Step Before Running to Allow Guard to Clear Lane — Lead ISO Block',
+    subtitle: '2-Back Fills Pulling Guard Gap • 3-Back Follows Pulling Guard Up 4-Hole • Mirrored',
     seriesTag: 'Core 04',
     playType: 'Power',
-    targetGap: 'Playside 4-Hole / 3-Hole (Off-Tackle Power Tunnel)',
-    primaryReadLabel: 'No Read — Backside Guard Kickout Pull on Edge',
-    secondaryReadLabel: 'Lead Blocker ISO on Playside Linebacker',
+    targetGap: 'Playside 4-Hole / 3-Hole (Behind Pulling Guard & 2-Back Gap Fill)',
+    primaryReadLabel: 'No Read — Pulling Guard Kickout & 2-Back Gap Fill',
+    secondaryReadLabel: '3-Back Mesh & North-South Burst Up 4-Hole',
     summary:
-      'The classic Split Back 34/23 Power run (34 Power to the right, 23 Power to the left). The ball runner (3 / LH on 34 Power; 2 / RH on 23 Power) takes a deliberate hesitation step in the backfield before running to allow the pulling Guard (LG on 34 Power; RG on 23 Power) to clear the running lane. 3 secures the direct handoff at 4:30 and presses downhill into the 4-hole (C-gap) behind LG\'s kickout block and RH\'s lead block.',
+      'Split Back 34/23 Power (34 Power to the right, 23 Power to the left). The 2-back (RH on base right) crosses behind the 1-back (QB) to fill the pulling guard\'s vacated gap, while the pulling guard (LG on base right) pulls across to kick out the strong-side DE / edge defender. The 3-back (LH on base right) takes an extended backfield timing pause to let the pulling guard reach the edge first, meshes with 1, and follows the pulling guard up the 4-hole.',
     whenToCall:
-      'Short yardage (3rd & 2, Goal Line), bad weather when option pitching is risky, or whenever defensive ends play soft/feathered.',
+      'Short yardage (3rd & 2, Goal Line), bad weather when option pitching is risky, or whenever you want power surge up the 4-hole behind a pulling guard and 2-back fill.',
     qbDecisionMatrix: {
-      crashPull: 'No option read — QB opens at 4:30 and seats the ball firmly into runner\'s stomach deep in backfield.',
-      squeezeGive: 'Runner takes hesitation step to let pulling guard clear, secures handoff in backfield, and cuts vertically inside kickout block.',
-      pitchPhase: 'QB carries out naked bootleg fake away to freeze backside pursuit.',
+      crashPull: 'No option read — QB opens to mesh with 3-back while 2-back crosses behind QB to fill the pulling guard\'s gap.',
+      squeezeGive: '3-back takes extended timing pause to let pulling guard clear and hit the edge, secures handoff, and presses up the 4-hole.',
+      pitchPhase: 'QB carries out bootleg/naked fake away after handoff to hold backside pursuit.',
     },
     coachingPhases: [
       {
         phase: 1,
         timeRange: [0, 0.25],
-        title: 'Phase 1: Gap-Down-Backer Wall & Guard Pull',
-        detail: 'Linemen block down hard inside. Backside Guard skip-pulls flat across Center. Runner takes hesitation step.',
+        title: 'Phase 1: Gap-Down Wall, Guard Pull & 2-Back Cross',
+        detail: 'Playside linemen block down; pulling guard triggers across LOS toward the strong-side DE/edge; 2-back steps/crosses behind QB toward pulling guard\'s vacated gap.',
       },
       {
         phase: 2,
         timeRange: [0.25, 0.55],
-        title: 'Phase 2: Hesitation Step & Deep Backfield Handoff',
-        detail: 'Runner takes deliberate hesitation step in backfield to allow Guard to clear running lane, then secures handoff at 4:30.',
+        title: 'Phase 2: 2-Back Gap Fill & Extended Runner Pause',
+        detail: '2-back fills the vacated guard gap while 3-back holds a deliberate backfield pause so the pulling guard arrives at the edge before the mesh.',
       },
       {
         phase: 3,
         timeRange: [0.55, 0.8],
-        title: 'Phase 3: Guard Kickout Collision on Edge',
-        detail: 'Pulling Guard kicks out the edge defender with inside shoulder, opening the power tunnel.',
+        title: 'Phase 3: Guard Kickout & 4-Hole Entry',
+        detail: 'Pulling guard kicks out the strong-side DE/edge defender; 3-back meshes with 1 and follows right behind the pulling guard up the 4-hole.',
       },
       {
         phase: 4,
         timeRange: [0.8, 1.0],
         title: 'Phase 4: North-South Power Finish',
-        detail: 'Runner follows lead block into secondary with high-and-tight ball security.',
+        detail: '3-back keeps shoulders square and finishes downhill through the 4-hole seam.',
       },
     ],
     positionRules: POWER_POSITION_RULES,
     getOffensivePaths: (_front, _diveBehavior, _pitchBehavior, eleventhMode, xMode = 'tight_x', zSide = 'right', targetSide = 'right') => {
       const base = getBaseOffensiveAlignment(eleventhMode, xMode, zSide);
+      const dir = 1; // Base right (34 Power); mirrored via mirrorPaths when targetSide === 'left'
       const rawPaths: Record<string, { role: OffensivePathDef['roleType']; points: Point[]; label?: string }> = {
         C: { role: 'block_down', points: [base.C, { x: 488, y: 350 }, { x: 480, y: 320 }] },
         RG: { role: 'block_down', points: [base.RG, { x: 536, y: 348 }, { x: 528, y: 318 }] },
         RT: { role: 'block_down', points: [base.RT, { x: 574, y: 350 }, { x: 560, y: 316 }] },
         YTE: { role: 'block_down', points: [base.YTE, { x: 616, y: 350 }, { x: 602, y: 320 }] },
+        // LG pulls across behind LOS and aims directly at the strong-side DE / edge defender
         LG: {
           role: 'block_pull',
           points: [
             base.LG,
-            { x: 476, y: 402 }, // flat pull step right across the back of the LOS
-            { x: 535, y: 402 }, // skims heels of Center straight across back of LOS
-            { x: 595, y: 400 }, // skims heels of RT straight across back of LOS
-            { x: 648, y: 388 }, // turns up into edge contact point
-            { x: 668, y: 350 }, // kicks out edge defender
+            { x: 486, y: 404 },
+            { x: 572, y: 400 },
+            { x: 646, y: 376 },
+            { x: 668, y: 346 },
           ],
         },
         LT: { role: 'block_scoop', points: [base.LT, { x: 412, y: 354 }, { x: 408, y: 318 }] },
@@ -1980,32 +2029,42 @@ export const VEER_PLAYBOOK: PlayDefinition[] = [
             : [base.XTE, { x: 415, y: 325 }, { x: 488, y: 195 }],
         },
         W: { role: 'block_veer', points: [base.W, { x: base.W.x + 22, y: 332 }, { x: 745, y: 265 }] },
-        // LH is ball runner on 34 Power: hesitation step in backfield to allow LG to clear running lane!
+        // 2-Back (RH): crosses behind QB into LG's vacated gap (same backfield cross/fill concept as Flood, no pass release)
+        RH: {
+          role: 'block_veer',
+          points: [
+            base.RH,
+            { x: 520, y: 465 },
+            { x: 478, y: 446 },
+            { x: 458, y: 392 },
+            { x: 454, y: 330 },
+          ],
+        },
+        // 3-Back (LH): extended backfield pause before mesh so pulling guard reaches edge first, then up 4-hole
         LH: {
           role: 'dive',
           points: [
             base.LH,
-            { x: 422, y: 488 }, // deliberate hesitation step in backfield while pulling LG clears
-            { x: 492, y: 440 }, // meeting QB at 4:30 backfield mesh, securing handoff
-            { x: 575, y: 405 }, // pressing downhill behind LG pull & RH lead
-            { x: 618, y: 348 }, // bursting through 4-hole off-tackle
-            { x: 628, y: 165 }, // North-South finish
+            { x: base.LH.x + dir * 6, y: 496 },
+            { x: base.LH.x + dir * 10, y: 502 },
+            { x: base.LH.x + dir * 12, y: 504 },
+            { x: base.LH.x + dir * 14, y: 502 },
+            { x: 500 + dir * 8, y: 438 },
+            { x: 500 + dir * 75, y: 404 },
+            { x: 500 + dir * 118, y: 348 },
+            { x: 500 + dir * 126, y: 165 },
           ],
         },
         QB: {
           role: 'qb',
           points: [
             base.QB,
-            { x: 498, y: 424 }, // opens hips at 4:30, holds ball out into mesh line
-            { x: 492, y: 440 }, // meeting runner at mesh point for direct handoff
-            { x: 435, y: 448 }, // bootleg fake away to backside
+            { x: 498, y: 424 },
+            { x: 492, y: 438 },
+            { x: 435, y: 448 },
             { x: 375, y: 440 },
             { x: 310, y: 380 },
           ],
-        },
-        RH: {
-          role: 'block_veer',
-          points: [base.RH, { x: 588, y: 420 }, { x: 615, y: 348 }, { x: 610, y: 280 }],
         },
       };
 
@@ -2018,10 +2077,10 @@ export const VEER_PLAYBOOK: PlayDefinition[] = [
           qbKeep: false,
           pitchTriggered: false,
           finalCarrier: targetSide === 'left' ? 'RH' : 'LH',
-          outcomeLabel: targetSide === 'left' ? 'DIRECT HANDOFF TO 2 (23 Power Off-Tackle)' : 'DIRECT HANDOFF TO 3 (34 Power Off-Tackle)',
-          expectedYards: '+8.0 Yds (Down-Block Wall + Kickout)',
+          outcomeLabel: targetSide === 'left' ? '23 POWER — 3-BACK UP 4-HOLE (2-BACK FILLS GAP)' : '34 POWER — 3-BACK UP 4-HOLE (2-BACK FILLS GAP)',
+          expectedYards: '+8.0 Yds (Pulling Guard Kickout + 4-Hole Surge)',
           coachingExplanation:
-            'Ball runner took a deliberate hesitation step in the backfield before running to allow the pulling Guard to clear the running lane, then accelerated downhill inside the kickout block.',
+            '2-back crossed behind 1 into the pulling guard\'s vacated gap while the 3-back held his backfield pause so the pulling guard reached the edge before the mesh and 4-hole surge.',
         },
       };
     },
